@@ -103,8 +103,26 @@ button, a { font-family: inherit; cursor: pointer; border: none; text-decoration
 }
 .pin:hover { transform: translate(-50%, -56%) scale(1.08); background: #fff; border-color: var(--teal); z-index: 8; }
 .pin.visited { border-color: var(--green); }
+.pin.locked {
+  background: rgba(242, 236, 226, .88); border-color: #bfb3a3; color: #7c6f62;
+  animation: none; opacity: .88; filter: grayscale(.35);
+}
+.pin.locked:hover { transform: translate(-50%, -52%) scale(1.03); border-color: #9e8f7c; }
+.pin.shake { animation: pinShake .45s ease !important; }
+@keyframes pinShake {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(-58%, -50%); }
+  50% { transform: translate(-42%, -50%); }
+  75% { transform: translate(-54%, -50%); }
+}
 .pin .p-ic { font-size: clamp(20px, 2.2vw, 26px); line-height: 1; }
 .pin .p-check { font-size: 14px; color: var(--green); }
+.pin .p-lock { font-size: 15px; }
+.pin .p-new {
+  font-size: 11px; background: var(--orange); color: #fff;
+  padding: 1px 7px; border-radius: 999px;
+}
+.map-tip.warn { color: #b5451b; font-weight: 800; }
 @keyframes pinPulse { 50% { box-shadow: 0 6px 22px rgba(255, 138, 61, .5), 0 0 0 6px rgba(255, 214, 107, .3); } }
 
 .map-footer {

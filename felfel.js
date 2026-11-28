@@ -34,9 +34,28 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) {} return d; };
 
   let settings = Object.assign({ voice: true, music: false, slow: false }, load("felfel_settings", {}));
-  let progress = Object.assign({ mood: "init", visited: [], endings: [], badges: [], hearts: 0 }, load("felfel_progress", {}));
+  let progress = Object.assign({ mood: "init", visited: [], unlocked: ["garden"], endings: [], badges: [], hearts: 0 }, load("felfel_progress", {}));
   if (!Array.isArray(progress.badges)) progress.badges = [];
+  if (!Array.isArray(progress.unlocked) || !progress.unlocked.length) progress.unlocked = ["garden"];
+  if (!progress.unlocked.includes("garden")) progress.unlocked.unshift("garden");
+  progress.visited.forEach((p) => { if (!progress.unlocked.includes(p)) progress.unlocked.push(p); });
   let currentId = null, history = [];
+
+  // تدرج واقعي لفتح الأماكن على الخريطة حسب التقدم في القصة
+  function unlock(placeId) {
+    if (placeId && !progress.unlocked.includes(placeId)) progress.unlocked.push(placeId);
+  }
+  function updateUnlocksForScene(id, p) {
+    if (p.place) unlock(p.place);
+    // بعد تجاوز المشهد الأول في حديقة البداية، يُفتح بيت توتا وبيت فلفل لاستكشاف مشاعرهما
+    if (id !== "garden") { unlock("toota_house"); unlock("felfel_house"); }
+    // بعد دخول بيت توتا أو بيت فلفل، يُفتح جسر التفاهم وساحة الأصدقاء
+    if (p.place === "toota_house" || p.place === "felfel_house") { unlock("bridge"); unlock("plaza"); }
+    // بعد الوصول للجسر أو الساحة أو أي تفاهم سعيد، يُفتح ملعب الألعاب العادلة!
+    if (p.place === "bridge" || p.place === "plaza" || p.mood === "happy" || p.mood === "celebrate" || p.mood === "talking") {
+      unlock("meadow");
+    }
+  }
 
   // =================================================================== المؤثرات والموسيقى
   let AC = null;
@@ -54,6 +73,7 @@
       if (kind === "pop") { tone(540, 0, 0.11, "sine", 0.17); tone(810, 0.06, 0.13, "sine", 0.15); }
       else if (kind === "page") { tone(440, 0, 0.09, "triangle", 0.1); tone(660, 0.06, 0.12, "triangle", 0.1); }
       else if (kind === "heart") { tone(660, 0, 0.18, "triangle", 0.14); tone(990, 0.1, 0.28, "triangle", 0.14); }
+      else if (kind === "locked") { tone(260, 0, 0.12, "sawtooth", 0.08); tone(195, 0.1, 0.14, "sawtooth", 0.08); }
       else if (kind === "fanfare") { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.15, i === 3 ? 1.0 : 0.28, "triangle", 0.14)); }
     } catch (e) {}
   }
@@ -72,7 +92,7 @@
   // =================================================================== مشغّل الصوت العربي الطبيعي (MP3)
   let speakToken = 0, currentAudio = null, wordTimer = null;
   const audioCache = new Map();
-  const audioUrl = (key) => `audio/felfel/${key}.mp3?v2`;
+  const audioUrl = (key) => `audio/felfel/${key}.mp3?v3`;
 
   function stopSpeaking() {
     speakToken++;
@@ -198,17 +218,42 @@
     // رسم الخريطة الحية حسب حالة العالم (mood)
     $("#mapCanvas").innerHTML = window.renderFelfelMapSVG(progress.mood, progress.visited);
 
-    // الأماكن الخمسة القابلة للضغط فوق الخريطة
+    // الأماكن الستة على الخريطة بتدرج واقعي (المفتوحة تلمع والمقفولة تشرح كيف تُفتح)
     const pins = $("#mapPins"); pins.innerHTML = "";
+    const tipEl = $("#mapHoverTip");
+    tipEl.classList.remove("warn");
+    tipEl.textContent = progress.visited.length === 0
+      ? "🌷 ابدأ من «حديقة البداية» أولاً، ومع كل خطوة ستُفتح لك أماكن جديدة!"
+      : "💡 اضغط على أي مكان مفتوح لاستكمال المغامرة واكتشاف نهايات جديدة!";
+
     PLACES.forEach((pl) => {
+      const isOpen = progress.unlocked.includes(pl.id);
       const visited = progress.visited.includes(pl.id);
-      const b = el("button", "pin" + (visited ? " visited" : ""));
+      const isFresh = isOpen && !visited;
+      const b = el("button", "pin" + (visited ? " visited" : "") + (!isOpen ? " locked" : ""));
       b.style.left = pl.x + "%";
       b.style.top = pl.y + "%";
-      b.innerHTML = `<span class="p-ic">${pl.icon}</span><span>${pl.name}</span>${visited ? `<span class="p-check">✓</span>` : ""}`;
-      const desc = pl.desc[progress.mood] || pl.desc.init;
-      b.onmouseenter = () => ($("#mapHoverTip").textContent = `${pl.icon} ${pl.name}: ${desc}`);
-      b.onclick = () => { ac(); sfx("pop"); history = []; openScene(pl.start, false); };
+      if (!isOpen) {
+        b.innerHTML = `<span class="p-lock">🔒</span><span class="p-ic">${pl.icon}</span><span>${pl.name}</span>`;
+      } else {
+        b.innerHTML = `<span class="p-ic">${pl.icon}</span><span>${pl.name}</span>${visited ? `<span class="p-check">✓</span>` : `<span class="p-new">مفتوح</span>`}`;
+      }
+      const desc = isOpen ? (pl.desc[progress.mood] || pl.desc.init) : pl.lockHint;
+      b.onmouseenter = () => { tipEl.classList.toggle("warn", !isOpen); tipEl.textContent = isOpen ? `${pl.icon} ${pl.name}: ${desc}` : desc; };
+      b.onclick = () => {
+        ac();
+        if (!isOpen) {
+          sfx("locked");
+          b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
+          tipEl.classList.add("warn");
+          tipEl.textContent = pl.lockHint;
+          if (pl.lockAudio) speakQueue([{ key: pl.lockAudio }]);
+          return;
+        }
+        sfx("pop");
+        history = [];
+        openScene(pl.start, false);
+      };
       pins.appendChild(b);
     });
 
@@ -262,6 +307,7 @@
     currentId = id;
     const p = SCENES[id];
     if (p.place && !progress.visited.includes(p.place)) progress.visited.push(p.place);
+    updateUnlocksForScene(id, p);
     if (p.mood) progress.mood = p.mood;
     if (p.end && !progress.endings.includes(id)) progress.endings.push(id);
     save("felfel_progress", progress);
@@ -385,7 +431,7 @@
   $("#mFull").onclick = toggleFull; $("#sFull").onclick = toggleFull;
   $("#mReset").onclick = () => {
     sfx("pop");
-    progress = { mood: "init", visited: [], endings: [], badges: [], hearts: 0 };
+    progress = { mood: "init", visited: [], unlocked: ["garden"], endings: [], badges: [], hearts: 0 };
     save("felfel_progress", progress);
     renderMap(true);
   };
