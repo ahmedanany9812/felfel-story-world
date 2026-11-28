@@ -227,18 +227,43 @@
     // رسم الخريطة الحية (صورة مرسومة بالألوان المائية + طبقة جو متحركة)
     $("#mapCanvas").innerHTML = window.renderFelfelMapSVG(progress.mood, progress.visited, hasPaintedMap);
 
-    // الأماكن الستة على الخريطة بتدرج واقعي (المفتوحة تلمع والمقفولة تشرح كيف تُفتح)
+    // الأماكن الستة على الخريطة: الضغط يحدد المكان ويعرض تفاصيله + زر الدخول (بدون تغيير عند الهوفر!)
     const pins = $("#mapPins"); pins.innerHTML = "";
     const tipEl = $("#mapHoverTip");
-    tipEl.classList.remove("warn");
-    tipEl.textContent = progress.visited.length === 0
-      ? "🌷 ابدأ من «حديقة البداية» أولاً، ومع كل خطوة ستُفتح لك أماكن جديدة!"
-      : "💡 اضغط على أي مكان مفتوح لاستكمال المغامرة واكتشاف نهايات جديدة!";
+    const enterBtn = $("#btnEnterPlace");
+    let selectedPlace = null;
 
+    function selectPlace(pl, pinBtn, playSound = true) {
+      const isOpen = progress.unlocked.includes(pl.id);
+      pins.querySelectorAll(".pin").forEach((elBtn) => elBtn.classList.remove("selected"));
+      if (pinBtn) pinBtn.classList.add("selected");
+      selectedPlace = pl;
+
+      if (!isOpen) {
+        if (playSound) {
+          ac(); sfx("locked");
+          if (pinBtn) { pinBtn.classList.remove("shake"); void pinBtn.offsetWidth; pinBtn.classList.add("shake"); }
+          if (pl.lockAudio) speakQueue([{ key: pl.lockAudio }]);
+        }
+        tipEl.classList.add("warn");
+        tipEl.textContent = pl.lockHint;
+        enterBtn.hidden = true;
+        return;
+      }
+
+      if (playSound) { ac(); sfx("pop"); }
+      const desc = pl.desc[progress.mood] || pl.desc.init;
+      tipEl.classList.remove("warn");
+      tipEl.textContent = `${pl.icon} ${pl.name}: ${desc}`;
+      enterBtn.textContent = `${pl.icon} ادخل ${pl.name} ←`;
+      enterBtn.hidden = false;
+      enterBtn.onclick = () => { ac(); sfx("pop"); history = []; openScene(pl.start, false); };
+    }
+
+    let defaultBtn = null, defaultPlace = null;
     PLACES.forEach((pl) => {
       const isOpen = progress.unlocked.includes(pl.id);
       const visited = progress.visited.includes(pl.id);
-      const isFresh = isOpen && !visited;
       const b = el("button", "pin" + (visited ? " visited" : "") + (!isOpen ? " locked" : ""));
       b.style.left = pl.x + "%";
       b.style.top = pl.y + "%";
@@ -247,24 +272,14 @@
       } else {
         b.innerHTML = `<span class="p-ic">${pl.icon}</span><span>${pl.name}</span>${visited ? `<span class="p-check">✓</span>` : `<span class="p-new">مفتوح</span>`}`;
       }
-      const desc = isOpen ? (pl.desc[progress.mood] || pl.desc.init) : pl.lockHint;
-      b.onmouseenter = () => { tipEl.classList.toggle("warn", !isOpen); tipEl.textContent = isOpen ? `${pl.icon} ${pl.name}: ${desc}` : desc; };
-      b.onclick = () => {
-        ac();
-        if (!isOpen) {
-          sfx("locked");
-          b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
-          tipEl.classList.add("warn");
-          tipEl.textContent = pl.lockHint;
-          if (pl.lockAudio) speakQueue([{ key: pl.lockAudio }]);
-          return;
-        }
-        sfx("pop");
-        history = [];
-        openScene(pl.start, false);
-      };
+      b.onclick = () => selectPlace(pl, b, true);
       pins.appendChild(b);
+      if (isOpen && (!defaultPlace || (!visited && progress.visited.includes(defaultPlace.id)))) {
+        defaultPlace = pl; defaultBtn = b;
+      }
     });
+
+    if (defaultPlace) selectPlace(defaultPlace, defaultBtn, false);
 
     // شريط النهايات
     const strip = $("#mapEndingsStrip"); strip.innerHTML = "";
