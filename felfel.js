@@ -10,6 +10,8 @@
   const CAST = window.FELFEL_CAST;
   const PLACES = window.FELFEL_PLACES;
   const BADGES = window.FELFEL_BADGES || {};
+  const HOTSPOTS = window.FELFEL_HOTSPOTS || {};
+  const TOTAL_SECRETS = Object.values(HOTSPOTS).reduce((a, arr) => a + arr.length, 0);
   const ENDINGS = Object.keys(SCENES).filter((k) => SCENES[k].end);
 
   const $ = (s) => document.querySelector(s);
@@ -34,12 +36,16 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) {} return d; };
 
   let settings = Object.assign({ voice: true, music: false, slow: false }, load("felfel_settings", {}));
-  let progress = Object.assign({ mood: "init", visited: [], unlocked: ["garden"], endings: [], badges: [], hearts: 0 }, load("felfel_progress", {}));
+  let progress = Object.assign({ mood: "init", visited: [], unlocked: ["garden"], endings: [], badges: [], secrets: [], hearts: 0 }, load("felfel_progress", {}));
   if (!Array.isArray(progress.badges)) progress.badges = [];
+  if (!Array.isArray(progress.secrets)) progress.secrets = [];
   if (!Array.isArray(progress.unlocked) || !progress.unlocked.length) progress.unlocked = ["garden"];
   if (!progress.unlocked.includes("garden")) progress.unlocked.unshift("garden");
   progress.visited.forEach((p) => { if (!progress.unlocked.includes(p)) progress.unlocked.push(p); });
-  let currentId = null, history = [];
+  let currentId = null, history = [], hasPaintedMap = false;
+  const mapProbe = new Image();
+  mapProbe.onload = () => { hasPaintedMap = true; if ($("#mapScreen").classList.contains("active")) $("#mapCanvas").innerHTML = window.renderFelfelMapSVG(progress.mood, progress.visited, true); };
+  mapProbe.src = "images/felfel/world_map.jpg";
 
   // تدرج واقعي لفتح الأماكن على الخريطة حسب التقدم في القصة
   function unlock(placeId) {
@@ -47,8 +53,10 @@
   }
   function updateUnlocksForScene(id, p) {
     if (p.place) unlock(p.place);
-    // بعد تجاوز المشهد الأول في حديقة البداية، يُفتح بيت توتا وبيت فلفل لاستكشاف مشاعرهما
-    if (id !== "garden") { unlock("toota_house"); unlock("felfel_house"); }
+    // بعد تجاوز المشاهد الافتتاحية في حديقة البداية واتخاذ أول قرار، يُفتح بيت توتا وبيت فلفل
+    if (!["garden", "feel_toota", "feel_toota_yes", "feel_toota_hint", "garden_decide"].includes(id)) {
+      unlock("toota_house"); unlock("felfel_house");
+    }
     // بعد دخول بيت توتا أو بيت فلفل، يُفتح جسر التفاهم وساحة الأصدقاء
     if (p.place === "toota_house" || p.place === "felfel_house") { unlock("bridge"); unlock("plaza"); }
     // بعد الوصول للجسر أو الساحة أو أي تفاهم سعيد، يُفتح ملعب الألعاب العادلة!
@@ -92,7 +100,7 @@
   // =================================================================== مشغّل الصوت العربي الطبيعي (MP3)
   let speakToken = 0, currentAudio = null, wordTimer = null;
   const audioCache = new Map();
-  const audioUrl = (key) => `audio/felfel/${key}.mp3?v3`;
+  const audioUrl = (key) => `audio/felfel/${key}.mp3?v4`;
 
   function stopSpeaking() {
     speakToken++;
@@ -212,11 +220,12 @@
 
     $("#mPlaces").textContent = `🗺️ ${progress.visited.length} / ${PLACES.length}`;
     $("#mBadges").textContent = `🏅 ${progress.badges.length} / ${Object.keys(BADGES).length}`;
+    $("#mSecrets").textContent = `🔍 ${progress.secrets.length} / ${TOTAL_SECRETS}`;
     $("#mEndings").textContent = `⭐ ${progress.endings.length} / ${ENDINGS.length}`;
     $("#mMood").textContent = MOOD_LABELS[progress.mood] || MOOD_LABELS.init;
 
-    // رسم الخريطة الحية حسب حالة العالم (mood)
-    $("#mapCanvas").innerHTML = window.renderFelfelMapSVG(progress.mood, progress.visited);
+    // رسم الخريطة الحية (صورة مرسومة بالألوان المائية + طبقة جو متحركة)
+    $("#mapCanvas").innerHTML = window.renderFelfelMapSVG(progress.mood, progress.visited, hasPaintedMap);
 
     // الأماكن الستة على الخريطة بتدرج واقعي (المفتوحة تلمع والمقفولة تشرح كيف تُفتح)
     const pins = $("#mapPins"); pins.innerHTML = "";
@@ -316,11 +325,44 @@
     renderScene();
   }
 
+  let toastTimer = null;
+  function renderHotspots(imgName) {
+    const box = $("#hotspots"), toast = $("#picToast");
+    box.innerHTML = "";
+    toast.classList.remove("show");
+    clearTimeout(toastTimer);
+    (HOTSPOTS[imgName] || []).forEach((h) => {
+      const seen = progress.secrets.includes(h.id);
+      const b = el("button", "hs-btn" + (seen ? " found" : ""), seen ? "⭐" : h.icon);
+      b.style.left = h.x + "%";
+      b.style.top = h.y + "%";
+      b.title = "اضغط لتكتشف سرًّا في الصورة!";
+      b.onclick = () => {
+        ac();
+        sfx(h.celebrate ? "fanfare" : "heart");
+        if (h.celebrate) confetti(130);
+        if (!progress.secrets.includes(h.id)) {
+          progress.secrets.push(h.id);
+          progress.hearts++;
+          save("felfel_progress", progress);
+          $("#sHearts").textContent = `💛 ${progress.hearts}`;
+          b.classList.add("found"); b.textContent = "⭐";
+        }
+        toast.textContent = `✨ ${h.msg}`;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 4600);
+      };
+      box.appendChild(b);
+    });
+  }
+
   function renderScene() {
     const id = currentId, p = SCENES[id];
     stopSpeaking();
     sfx("page");
     setPicture(p.img);
+    renderHotspots(p.img);
 
     const plObj = PLACES.find((x) => x.id === p.place) || PLACES[0];
     $("#sPlaceBadge").textContent = `${plObj.icon} ${plObj.name}`;
@@ -431,7 +473,7 @@
   $("#mFull").onclick = toggleFull; $("#sFull").onclick = toggleFull;
   $("#mReset").onclick = () => {
     sfx("pop");
-    progress = { mood: "init", visited: [], unlocked: ["garden"], endings: [], badges: [], hearts: 0 };
+    progress = { mood: "init", visited: [], unlocked: ["garden"], endings: [], badges: [], secrets: [], hearts: 0 };
     save("felfel_progress", progress);
     renderMap(true);
   };

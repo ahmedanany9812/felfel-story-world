@@ -189,6 +189,32 @@ button, a { font-family: inherit; cursor: pointer; border: none; text-decoration
 }
 .chapter.show { transform: translate(-50%, 0); }
 
+/* نقاط الاكتشاف التفاعلية جوه الصورة نفسها */
+.hotspots { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.hs-btn {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+  width: 46px; height: 46px; border-radius: 50%;
+  background: rgba(255, 249, 232, .92); border: 3px solid #ffd154;
+  box-shadow: 0 0 0 0 rgba(255, 209, 84, .75), 0 4px 12px rgba(0,0,0,.22);
+  font-size: 22px; display: flex; align-items: center; justify-content: center;
+  animation: hsPulse 2s ease-out infinite; transition: transform .18s;
+}
+.hs-btn:hover { transform: translate(-50%, -50%) scale(1.16); }
+.hs-btn.found { border-color: var(--green); animation: none; opacity: .78; }
+@keyframes hsPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(255, 209, 84, .8), 0 4px 12px rgba(0,0,0,.22); }
+  70%  { box-shadow: 0 0 0 14px rgba(255, 209, 84, 0), 0 4px 12px rgba(0,0,0,.22); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 209, 84, 0), 0 4px 12px rgba(0,0,0,.22); }
+}
+.pic-toast {
+  position: absolute; bottom: 14px; left: 50%; transform: translate(-50%, 140%); z-index: 5;
+  max-width: 90%; background: rgba(255, 250, 238, .96); color: var(--ink);
+  border: 3px solid #ffd154; border-radius: 18px; padding: 8px 18px;
+  font-size: clamp(13.5px, 1.4vw, 17px); font-weight: 800; text-align: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,.22); transition: transform .35s cubic-bezier(.3,1.5,.5,1);
+}
+.pic-toast.show { transform: translate(-50%, 0); }
+
 .panel {
   background: var(--cream); border-radius: var(--radius); padding: 12px 15px;
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;

@@ -109,10 +109,30 @@
   // ===================================================================
   //  خريطة العالم القصصي الحية (تتغير بصرياً حسب mood والـ discoveries!)
   // ===================================================================
-  window.renderFelfelMapSVG = function (mood = "init", visited = []) {
+  window.renderFelfelMapSVG = function (mood = "init", visited = [], hasPaintedMap = false) {
     const isRain = mood === "rainy" || mood === "sad";
     const isHappy = mood === "happy" || mood === "celebrate";
     const isTalk = mood === "talking";
+
+    if (hasPaintedMap) {
+      // طبقة حية متحركة فوق لوحة خريطة القرية المرسومة بالألوان المائية!
+      let moodLayer = "";
+      if (isRain) {
+        moodLayer = `<rect width="1376" height="768" fill="rgba(70,100,130,0.22)"/>${cloud(260, 88, 0.95, true)}${cloud(1110, 92, 0.95, true)}${rain(26)}`;
+      } else if (isHappy) {
+        moodLayer = `${rainbow(688, 390, 250)}${heart(325, 455, 0.95, "#ff6b8b")}${star(688, 235, 22, "#ffd154")}${star(1065, 130, 20, "#ffd154", "0.3s")}${star(688, 565, 18, "#ffd154", "0.6s")}`;
+      } else if (isTalk) {
+        moodLayer = `<g transform="translate(688,265)" class="sc-float"><ellipse rx="50" ry="28" fill="#fffdf6" stroke="#6b4b32" stroke-width="3.5"/><circle cx="-17" cy="0" r="6" fill="#ff8a3d"/><circle cx="0" cy="0" r="6" fill="#4f8ff0"/><circle cx="17" cy="0" r="6" fill="#45b86a"/></g>${star(688, 205, 16, "#ffd154")}`;
+      } else {
+        moodLayer = `${cloud(210, 80, 0.78)}${cloud(1160, 84, 0.82)}`;
+      }
+      return `<svg class="map-svg" viewBox="0 0 1376 768" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        ${DEFS}
+        <image href="images/felfel/world_map.jpg" x="0" y="0" width="1376" height="768" preserveAspectRatio="xMidYMid slice"/>
+        ${moodLayer}
+        <rect width="1376" height="768" fill="url(#fVig)" pointer-events="none"/>
+      </svg>`;
+    }
 
     // مواضع وتصرف الشخصيات على الخريطة تتغيّر حسب نتيجة القصة!
     let charsOnMap = "";
