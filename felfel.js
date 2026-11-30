@@ -106,7 +106,7 @@
     speakToken++;
     clearInterval(wordTimer);
     if (currentAudio) { try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {} currentAudio = null; }
-    if (window.CartoonStage) window.CartoonStage.setIdle();
+    if (window.CinemaStage) window.CinemaStage.setIdle();
     const prog = $("#vidProgress"); if (prog) prog.style.width = "0%";
     const btn = $("#vidToggle"); if (btn) btn.textContent = "⏸";
   }
@@ -298,11 +298,11 @@
   }
 
   // =================================================================== شاشة المشهد التفاعلي
-  // تشغيل المسرح الكرتوني الحيّ (60 FPS + Lip-Sync) بدل الصور الثابتة
+  // المسرح السينمائي المصوّر (لوحات تفاعلية حقيقية + حركة كاميرا ومؤثرات مع كل سطر)
   const SPEAKER_TAG = { n: "📖 الراوي", felfel: "🐰 فلفل يتحدث...", toota: "🐢 توتا تتحدث...", meemo: "🐵 ميمو يتحدث...", boody: "🐻 بودي يتحدث...", all: "🎉 الأصدقاء معًا!" };
-  if (window.CartoonStage) window.CartoonStage.mount($("#cartoonCanvas"));
+  if (window.CinemaStage) window.CinemaStage.mount($("#stageMedia"), $("#fxCanvas"));
 
-  function setPicture() { /* الآن كل مقطع يُعرض كفيديو كرتوني حيّ على cartoonCanvas! */ }
+  function setPicture() { /* يُدار عبر CinemaStage مع تبديل اللقطات في كل سطر */ }
 
   function openScene(id, push = true) {
     if (push && currentId) history.push(currentId);
@@ -385,10 +385,10 @@
     $("#nNext").classList.remove("ready");
     $("#nNext").textContent = p.end ? "شاهد النهاية ⭐" : "التالي ←";
 
-    // عرض اللقطة الافتتاحية فوراً على مسرح الكرتون
-    if (window.CartoonStage && p.say.length) {
-      window.CartoonStage.setLine(id, 0, p, p.say[0][0], p.say[0][1], null, null);
-      const spEl = $("#vidSpeaker"); if (spEl) spEl.textContent = SPEAKER_TAG[p.say[0][0]] || "🎬 مشهد متحرك";
+    // عرض اللقطة الافتتاحية فوراً على المسرح السينمائي المصوّر
+    if (window.CinemaStage && p.say.length) {
+      window.CinemaStage.setLine(id, 0, p, p.say[0][0], p.say[0][1], null);
+      const spEl = $("#vidSpeaker"); if (spEl) spEl.textContent = SPEAKER_TAG[p.say[0][0]] || "🎬 مشهد مصوّر";
     }
 
     const queue = p.say.map(([who, text], i) => ({
@@ -397,9 +397,9 @@
         document.querySelectorAll(".w.hl").forEach((w) => w.classList.remove("hl"));
         lineEls.forEach((l, j) => { l.row.classList.toggle("on", j === i); if (j < i) l.row.classList.add("done"); });
         lineEls[i].row.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        // تغيير اللقطة الكرتونية + تشغيل تحريك الفم الحقيقي مع صوت المقطع!
-        if (window.CartoonStage) window.CartoonStage.setLine(id, i, p, who, text, audioEl, ac());
-        const spEl = $("#vidSpeaker"); if (spEl) spEl.textContent = SPEAKER_TAG[who] || "🎬 مشهد متحرك";
+        // تبديل اللقطة المرسومة + حركة الكاميرا نحو المتحدث في كل سطر!
+        if (window.CinemaStage) window.CinemaStage.setLine(id, i, p, who, text, audioEl);
+        const spEl = $("#vidSpeaker"); if (spEl) spEl.textContent = SPEAKER_TAG[who] || "🎬 مشهد مصوّر";
       },
       onWord: (ci) => highlightWord(lineEls[i].txt, ci)
     }));
@@ -428,7 +428,7 @@
           }
         };
         choicesBox.appendChild(b);
-        queue.push({ key: `${id}_c${i}`, onStart: () => { if (window.CartoonStage) window.CartoonStage.setIdle(); const sp = $("#vidSpeaker"); if (sp) sp.textContent = "🤔 اختر قرارك!"; flashChoice(i); } });
+        queue.push({ key: `${id}_c${i}`, onStart: () => { if (window.CinemaStage) window.CinemaStage.setIdle(); const sp = $("#vidSpeaker"); if (sp) sp.textContent = "🤔 اختر قرارك!"; flashChoice(i); } });
         preloadAudio(`${c.go}_0`);
       });
     } else if (p.next) {
@@ -439,7 +439,7 @@
   }
 
   function finishReading() {
-    if (window.CartoonStage) window.CartoonStage.setIdle();
+    if (window.CinemaStage) window.CinemaStage.setIdle();
     document.querySelectorAll(".line").forEach((l) => { l.classList.remove("on"); l.classList.add("done"); });
     document.querySelectorAll(".w.hl").forEach((w) => w.classList.remove("hl"));
     document.querySelectorAll(".choice.spin").forEach((c) => c.classList.remove("spin"));
@@ -474,11 +474,11 @@
     if (currentAudio.paused) {
       currentAudio.play().catch(() => {});
       $("#vidToggle").textContent = "⏸";
-      if (window.CartoonStage) window.CartoonStage.setPaused(false);
+      if (window.CinemaStage) window.CinemaStage.setPaused(false);
     } else {
       currentAudio.pause();
       $("#vidToggle").textContent = "▶";
-      if (window.CartoonStage) window.CartoonStage.setPaused(true);
+      if (window.CinemaStage) window.CinemaStage.setPaused(true);
     }
   };
   $("#mVoice").onclick = toggleVoice; $("#sVoice").onclick = toggleVoice;

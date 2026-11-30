@@ -162,12 +162,33 @@ button, a { font-family: inherit; cursor: pointer; border: none; text-decoration
   position: relative; border-radius: var(--radius); overflow: hidden; background: #bfe8fc;
   box-shadow: 0 10px 30px rgba(90, 50, 10, .2); border: 5px solid #fff;
 }
-.cartoon-canvas {
-  position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover;
+.stage-media {
+  position: absolute; inset: 0; overflow: hidden; background: #bfe8fc;
+}
+.stage-img, .stage-video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+  transition: opacity .75s ease, transform 1.45s cubic-bezier(.22, .78, .26, 1);
+  transform: scale(1.03) translate(0, 0);
+}
+.stage-img.show, .stage-video.show { opacity: 1; }
+.stage-img[data-shot="wide"]         { transform: scale(1.02) translate(0%, 0%); }
+.stage-img[data-shot="focus-left"]   { transform: scale(1.15) translate(4.5%, -1%); }
+.stage-img[data-shot="focus-right"]  { transform: scale(1.15) translate(-4.5%, -1%); }
+.stage-img[data-shot="focus-center"] { transform: scale(1.13) translate(0%, -1.5%); }
+.stage-img[data-shot="focus-top"]    { transform: scale(1.14) translate(0%, 5%); }
+.stage-img[data-shot="focus-bottom"] { transform: scale(1.14) translate(0%, -5%); }
+.pic.is-speaking:not(.is-paused) .stage-media { animation: cinemaBreath 9s ease-in-out infinite alternate; }
+@keyframes cinemaBreath {
+  from { transform: scale(1); }
+  to   { transform: scale(1.035); }
+}
+.fx-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2;
 }
 .vid-bar {
   position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 6;
-  display: flex; align-items: center; gap: 10px; padding: 6px 12px;
+  display: flex; align-items: center; gap: 9px; padding: 6px 12px;
   border-radius: 999px; background: rgba(45, 32, 20, .62); backdrop-filter: blur(6px);
   color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.22);
 }
@@ -176,6 +197,17 @@ button, a { font-family: inherit; cursor: pointer; border: none; text-decoration
   font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
 }
 .vid-play:hover { transform: scale(1.08); }
+.vid-wave {
+  display: inline-flex; align-items: flex-end; gap: 3px; height: 14px; flex: 0 0 auto;
+}
+.vid-wave i {
+  display: block; width: 3px; height: 4px; border-radius: 3px; background: #ffd154;
+  transition: height .2s;
+}
+.pic.is-speaking:not(.is-paused) .vid-wave i { animation: waveBar .55s ease-in-out infinite alternate; }
+.pic.is-speaking:not(.is-paused) .vid-wave i:nth-child(2) { animation-delay: .16s; }
+.pic.is-speaking:not(.is-paused) .vid-wave i:nth-child(3) { animation-delay: .32s; }
+@keyframes waveBar { from { height: 4px; } to { height: 14px; } }
 .vid-speaker { font-size: 13px; font-weight: 800; white-space: nowrap; }
 .vid-track {
   flex: 1; height: 7px; border-radius: 999px; background: rgba(255,255,255,.28); overflow: hidden;
@@ -183,18 +215,6 @@ button, a { font-family: inherit; cursor: pointer; border: none; text-decoration
 .vid-fill {
   width: 0%; height: 100%; border-radius: 999px;
   background: linear-gradient(90deg, #ffd154, #ff8a3d); transition: width .08s linear;
-}
-.pic img, .pic .scene-wrap {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  opacity: 0; transition: opacity .6s ease;
-}
-.pic img { object-fit: cover; animation: kenburns 18s ease-out forwards; }
-.pic .scene-wrap { overflow: hidden; }
-.pic .scene-wrap .scene-svg { width: 100%; height: 100%; display: block; animation: kenburns 22s ease-out forwards; }
-.pic img.show, .pic .scene-wrap.show { opacity: 1; }
-@keyframes kenburns {
-  from { transform: scale(1.02) translate(0, 0); }
-  to   { transform: scale(var(--kz, 1.09)) translate(var(--kx, 0%), var(--ky, 0%)); }
 }
 
 /* حركات الرسوم */
