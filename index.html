@@ -67,9 +67,15 @@
 
   <div class="stage">
     <div class="pic" id="pic">
+      <canvas id="cartoonCanvas" class="cartoon-canvas"></canvas>
       <div class="chapter" id="chapter"></div>
       <div class="hotspots" id="hotspots"></div>
       <div class="pic-toast" id="picToast"></div>
+      <div class="vid-bar" id="vidBar">
+        <button class="vid-play" id="vidToggle" title="إيقاف / تشغيل">⏸</button>
+        <span class="vid-speaker" id="vidSpeaker">🎬 مشهد متحرك</span>
+        <div class="vid-track"><div class="vid-fill" id="vidProgress"></div></div>
+      </div>
     </div>
     <div class="panel">
       <div class="lines" id="lines"></div>
@@ -113,6 +119,7 @@
 
 <script src="felfel-story.js"></script>
 <script src="felfel-scenes.js"></script>
+<script src="cartoon-engine.js"></script>
 <script src="felfel.js"></script>
 </body>
 </html>
